@@ -11,12 +11,13 @@ use Inertia\Response;
 use App\Policies\DocumentPolicy;
 use App\Http\Requests\UpdateExtractionRequest;
 use App\Jobs\IndexDocumentJob;
+use Illuminate\Support\Facades\DB;
 
 class DocumentController extends Controller
 {
     public function index(): Response
     {
-        $documents = auth()->user()->documents()->latest()->get();
+        $documents = auth()->user()->documents()->latest()->limit(20)->get();
 
         return inertia('Documents/Index', 
         [
@@ -60,11 +61,12 @@ class DocumentController extends Controller
             $extraction->extracted_fields ?? [],
             $request->validated()
         );
-
-        $extraction->update([
-            'extracted_fields' => $correctedData
-        ]);
-        $document->update(['status' => 'approved']);
+        DB::transaction(function () use ($extraction, $correctedData, $document) {
+            $extraction->update([
+                'extracted_fields' => $correctedData
+            ]);
+            $document->update(['status' => 'approved']);
+        });
 
         IndexDocumentJob::dispatch($document);
 
