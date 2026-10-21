@@ -27,4 +27,9 @@ class Document extends Model
     {
         return $this->hasOne(Extraction::class)->latestOfMany();
     }
+
+    public function chunks(): HasMany
+    {
+        return $this->hasMany(DocumentChunk::class);
+    }
 }
