@@ -38,6 +38,9 @@ return [
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+        'input_per_million' => (float) env('GEMINI_INPUT_PER_MILLION', 0),
+        'output_per_million' => (float) env('GEMINI_OUTPUT_PER_MILLION', 0),
+        'embedding_model' => env('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
     ],
 
 ];

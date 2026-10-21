@@ -7,3 +7,4 @@
 /storage/*.key
 /storage/pail
 auth.json/storage/app/documents
+.phpunit.result.cache
