@@ -1,10 +1,23 @@
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
     document: Object,
 });
+
+const fields = props.document.latest_extraction?.extracted_fields ?? {};
+
+const form = useForm({
+    vendor_name: fields.vendor_name,
+    invoice_number: fields.invoice_number,
+    total_amount: fields.total_amount,
+    due_date: fields.due_date,
+});
+
+function submit() {
+    form.patch(route('documents.update', props.document.id));
+}
 </script>
 
 <template>
@@ -23,6 +36,46 @@ const props = defineProps({
                 <div class="bg-white p-6 shadow sm:rounded-lg">
                     <p class="text-sm text-gray-500">Status: <span class="font-medium">{{ document.status }}</span></p>
                     <p class="text-sm text-gray-500">Type: {{ document.document_type }}</p>
+                    <p v-if="document.latest_extraction?.confidence_score" class="text-sm text-gray-500">
+                        Confidence: {{ document.latest_extraction.confidence_score }}%
+                    </p>
+                    <p v-if="document.latest_extraction" class="text-sm text-gray-500">
+                        {{ document.latest_extraction.input_tokens }} in /
+                        {{ document.latest_extraction.output_tokens }} out tokens ·
+                        {{ document.latest_extraction.latency_ms }} ms ·
+                        ${{ Number(document.latest_extraction.cost_usd ?? 0).toFixed(6) }}
+                    </p>
+                </div>
+
+                <div v-if="document.status === 'needs_review'" class="bg-white p-6 shadow sm:rounded-lg">
+                    <h3 class="font-medium mb-1">Review & Correct</h3>
+                    <p class="text-sm text-amber-700 mb-4">
+                        Confidence was below threshold — check these fields before approving.
+                    </p>
+
+                    <form @submit.prevent="submit" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Vendor Name</label>
+                            <input v-model="form.vendor_name" type="text" class="mt-1 block w-full rounded-md border-gray-300" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Invoice Number</label>
+                            <input v-model="form.invoice_number" type="text" class="mt-1 block w-full rounded-md border-gray-300" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Total Amount</label>
+                            <input v-model="form.total_amount" type="number" step="0.01" class="mt-1 block w-full rounded-md border-gray-300" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Due Date</label>
+                            <input v-model="form.due_date" type="date" class="mt-1 block w-full rounded-md border-gray-300" />
+                        </div>
+
+                        <button type="submit" :disabled="form.processing"
+                            class="bg-green-600 text-white px-4 py-2 rounded-md disabled:opacity-50">
+                            {{ form.processing ? 'Saving...' : 'Approve & Save' }}
+                        </button>
+                    </form>
                 </div>
 
                 <div v-if="document.latest_extraction" class="bg-white p-6 shadow sm:rounded-lg">

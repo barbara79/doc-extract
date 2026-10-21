@@ -9,6 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 use App\Policies\DocumentPolicy;
+use App\Http\Requests\UpdateExtractionRequest;
+use App\Jobs\IndexDocumentJob;
 
 class DocumentController extends Controller
 {
@@ -46,5 +48,26 @@ class DocumentController extends Controller
         return inertia('Documents/Show', [
             'document' => $document,
         ]);
+    }
+
+    public function update(UpdateExtractionRequest $request, Document $document): RedirectResponse
+    {
+        $this->authorize('update', $document);
+
+        $extraction = $document->latestExtraction;
+
+        $correctedData = array_merge(
+            $extraction->extracted_fields ?? [],
+            $request->validated()
+        );
+
+        $extraction->update([
+            'extracted_fields' => $correctedData
+        ]);
+        $document->update(['status' => 'approved']);
+
+        IndexDocumentJob::dispatch($document);
+
+        return redirect()->route('documents.show', $document);
     }
 }

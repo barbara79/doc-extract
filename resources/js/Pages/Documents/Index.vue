@@ -80,6 +80,7 @@ function handleFileChange(event) {
                                         'bg-green-100 text-green-800': doc.status === 'validated',
                                         'bg-red-100 text-red-800': doc.status === 'needs_review',
                                         'bg-emerald-100 text-emerald-800': doc.status === 'approved',
+                                        'bg-gray-200 text-gray-800': doc.status === 'failed',
                                     }">
                                     {{ doc.status }}
                                 </span>
