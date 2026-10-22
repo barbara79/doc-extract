@@ -1,66 +1,76 @@
-# Extraction Document
+# Doc Extract
 
-An AI-powered document extraction service — upload an invoice or contract and get structured, validated data back, with a human-in-the-loop review step for anything the AI isn't confident about.
+An AI-powered document extraction service built with Laravel. Upload a PDF invoice, extract structured data with Google Gemini, review uncertain results, and index document content for retrieval.
 
 ## Problem
 
-Manually transcribing data from invoices and contracts into structured records is slow and error-prone. This service automates the extraction using a multimodal LLM (Gemini), while treating AI output as untrusted input — validating it, flagging low-confidence results, and routing them to a human reviewer rather than blindly trusting whatever comes back.
+Manually transferring information from invoices into structured records is slow and error-prone. Doc Extract automates extraction while treating AI-generated data as untrusted input.
 
-## How it works
+The application stores extraction results and confidence information, supports human correction, and uses background jobs to separate long-running AI operations from HTTP requests.
 
-1. A user uploads a PDF document through a Vue (Inertia) interface.
-2. The upload is saved and a background job is queued immediately — the user isn't blocked waiting on the AI call.
-3. A queued worker (Laravel Horizon) sends the document to Gemini, which reads the PDF directly (multimodal input, no separate OCR step) and returns structured JSON matching a defined schema.
-4. The extracted data, raw AI response, token usage, and latency are stored against the document.
-5. *(Planned)* Low-confidence extractions are routed to a review screen where a human can correct fields before final approval.
+## How It Works
 
-## Current status
+1. A user uploads a PDF through a Vue and Inertia.js interface.
+2. Laravel validates the upload, stores the file, creates a document record, and dispatches an extraction job.
+3. A queued worker sends the PDF directly to Gemini for multimodal extraction, without a separate OCR step.
+4. The application validates the returned structure and stores the extracted fields, raw response, confidence score, token usage, latency, and estimated API cost.
+5. The document is marked for review or validation according to its confidence score.
+6. After a user corrects and approves the extracted data, a background job indexes the document into text chunks with embedding vectors.
 
-This project is under active development. Working today:
-- PDF upload with validation
-- Async extraction via Laravel Horizon + Redis queues
-- Real multimodal extraction via the Gemini API (tested against real Italian-language invoices)
-- Status tracking (`received` → `extracted`)
+## Key Engineering Decisions
 
-Not yet implemented (see Roadmap below):
-- Confidence scoring and the review/approval workflow
-- Retry/backoff and failed-job handling
-- Cost-per-document tracking (token counts are captured; cost calculation is not yet wired up)
-- Eval suite with measured accuracy
-- Docker setup and CI
+- **Asynchronous processing:** Long-running AI requests are handled by queue workers rather than blocking the upload request.
+- **Separation of concerns:** Controllers, jobs, extraction services, embedding services, and indexing logic have distinct responsibilities.
+- **AI output validation:** Gemini responses are checked before their extracted fields are accepted.
+- **Human oversight:** Low-confidence results can be reviewed instead of being accepted automatically.
+- **Retry and failure handling:** The extraction job defines retry attempts, backoff intervals, and a failure path.
+- **API cost awareness:** Token usage, latency, and estimated cost are recorded for analysis.
+- **Access control:** Laravel authentication and document ownership policies restrict access to individual users' documents.
+- **Repeatable indexing:** Existing chunks are deleted before re-indexing, avoiding stale chunks after successful re-indexing.
 
 ## Tech Stack
 
-- **Backend**: Laravel 13
-- **Frontend**: Vue 3 via Inertia.js
-- **Queues**: Laravel Horizon (Redis)
-- **AI**: Google Gemini API (multimodal — PDFs sent directly, no separate OCR)
-- **Auth**: Laravel Breeze
+- **Backend:** PHP, Laravel
+- **Frontend:** Vue 3, Inertia.js
+- **Queues:** Redis, Laravel Horizon
+- **AI extraction:** Google Gemini multimodal API
+- **Embeddings:** Gemini embedding API
+- **Authentication:** Laravel Breeze
+- **Testing:** PHPUnit or the test framework configured by the project, Laravel HTTP fakes, and database-backed feature tests
 
-## Roadmap
+## Current Status
 
-- [x] State machine: `received` → `extracted` → `validated` → `needs_review` → `approved`
-- [x] Confidence scoring per extracted field
-- [ ] Review screen for human correction of low-confidence fields
-- [ ] Retry/backoff on extraction failures, with a failed-job path
-- [ ] Cost-per-document calculation and observability (token usage, latency, cost)
-- [ ] Eval suite: labeled document set, per-field accuracy reporting, CI regression detection
-- [ ] Docker + CI
-- [ ] Architecture Decision Records (ADRs) for key design choices (e.g. why queues, why Gemini over direct OCR, retry policy)
+Implemented components include:
+
+- PDF upload and document persistence
+- Background extraction jobs
+- Gemini-based structured extraction
+- Confidence-based document status handling
+- Extraction metadata and cost calculation
+- Document ownership authorization
+- Document chunking and embedding generation
+- Automated tests for key extraction, indexing, embedding, and authorization behaviour
+
+The end-to-end review interface, operational resilience, and deployment readiness should be assessed against the current application before being described as complete.
 
 ## Known Limitations
 
-- Currently tested against invoice-type PDFs only; contract extraction is planned but unverified.
-- No authorization check yet preventing a user from viewing another user's document by guessing its ID — planned via a Laravel Policy.
-- Relies on Gemini's free tier, which is rate-limited; not yet built for production-scale throughput.
+- Extraction has been tested against invoice PDFs; contract extraction should not be considered verified until tested separately.
+- AI extraction quality depends on the document, prompt, and model response. Confidence scores are indicators, not guarantees of correctness.
+- Embedding and extraction requests depend on the availability, rate limits, and pricing of the external Gemini API.
+- Production deployment would require further assessment of monitoring, concurrency, data retention, sensitive document handling, and queue operations.
 
 ## Setup
 
 ### Requirements
-- PHP 8.5+, Composer
-- Node.js 20+ (22+ recommended)
+
+- PHP ^8.3
+- Composer
+- Node.js and npm (use versions compatible with your package.json)
 - Redis
-- A Gemini API key ([Google AI Studio](https://aistudio.google.com/apikey))
+- A Google Gemini API key from Google AI Studio
+
+The project uses Laravel ^13.17, Laravel Horizon for queue management, and Predis as the Redis client.
 
 ### Installation
 
@@ -71,33 +81,58 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Add to `.env`:
-```
+Configure the following environment variables in `.env`, using the names expected by `config/services.php`:
+
+```dotenv
 GEMINI_API_KEY=your-key-here
-GEMINI_MODEL=gemini-flash-lite-latest
+GEMINI_MODEL=your-configured-model
 QUEUE_CONNECTION=redis
 REDIS_CLIENT=predis
 ```
 
+Configure the embedding model and pricing variables required by config/services.php as well.
+
+Run database migrations and build the frontend:
+
 ```bash
 php artisan migrate
+npm run build
 ```
+Ensure Redis is running before starting Horizon.
 
-### Running locally
+### Running Locally
 
-Run each of these in a separate terminal:
+Start the application and its development processes:
 
 ```bash
-php artisan serve
-npm run dev
-php artisan horizon
+composer run dev
 ```
 
-Then visit `http://localhost:8000`, register an account, and upload a PDF invoice from `/documents`.
+Make sure Redis is running before starting the application. This command starts the Laravel server, Vite, application logs, and Laravel Horizon.
+
+Open [http://localhost:8000](http://localhost:8000) in your browser.
+
+### Using the Application
+
+1. **Create an account:** Click **Register** on the welcome page and complete the registration form. If you already have an account, click **Log in** instead.
+2. **Open the document area:** After logging in, navigate to [http://localhost:8000/documents](http://localhost:8000/documents).
+3. **Upload a PDF:** Use the document upload form to select a PDF invoice and choose the document type, then submit the form.
+4. **Wait for extraction:** Laravel Horizon processes the document asynchronously using the Gemini API. The request does not need to remain open while extraction runs.
+5. **Review the result:** Open the document from the documents list to inspect its extraction results and current status.
+
+**Requirements for testing:** Configure a valid Gemini API key and ensure Redis and the Horizon worker are running. Extraction results and processing time depend on the document and the external API.
+
+Note: The available actions and review workflow depend on the features currently implemented in the application.
+
+### Running Tests
+
+```bash
+php artisan test
+```
 
 ## Author
 
-Barbara Palumbo
+**Barbara Palumbo**
 Backend & Full-Stack Software Developer
 
 [LinkedIn](https://www.linkedin.com/in/barbara-palumbo-b3356a18b)

@@ -57,6 +57,10 @@ class DocumentController extends Controller
 
         $extraction = $document->latestExtraction;
 
+        if (! $extraction) {
+            abort(404, 'No extraction found for this document.');
+        }
+
         $correctedData = array_merge(
             $extraction->extracted_fields ?? [],
             $request->validated()
@@ -68,7 +72,7 @@ class DocumentController extends Controller
             $document->update(['status' => 'approved']);
         });
 
-        IndexDocumentJob::dispatch($document);
+        IndexDocumentJob::dispatch($document)->afterCommit();
 
         return redirect()->route('documents.show', $document);
     }

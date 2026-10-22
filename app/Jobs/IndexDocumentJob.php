@@ -16,6 +16,7 @@ class IndexDocumentJob implements ShouldQueue
 
     public function handle(DocumentIndexer $indexer): void
     {
-        $indexer->indexDocument($this->document);
+        $indexer->index($this->document);
     }
+
 }

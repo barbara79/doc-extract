@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use UnexpectedValueException;
 
 final class GeminiEmbedder
 {
@@ -15,11 +16,24 @@ final class GeminiEmbedder
             . config('services.gemini.key'),
             [
                 'content' => ['parts' => [['text' => $text]]],
-                'outputDimensionality' => 768, 
+                'outputDimensionality' => 768,
             ]
         );
+
         $response->throw();
 
-        return $response->json('embedding.values');
+        $values = $response->json('embedding.values');
+
+        if (
+            ! is_array($values)
+            || count($values) !== 768
+            || array_filter($values, fn ($value) => ! is_numeric($value))
+        ) {
+            throw new UnexpectedValueException(
+                'Gemini returned an invalid embedding vector; expected 768 numeric values.'
+            );
+        }
+
+        return $values;
     }
 }
