@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\DocumentQa;
 use Illuminate\Http\Request;
 use Inertia\Response;
+use Illuminate\Http\JsonResponse;
 
 class AskController extends Controller
 {
