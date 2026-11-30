@@ -4,6 +4,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 
 const props = defineProps({
     document: Object,
+    reviewReasons: { type: Array, default: () => [] },
 });
 
 const fields = props.document.latest_extraction?.extracted_fields ?? {};
@@ -14,6 +15,15 @@ const form = useForm({
     total_amount: fields.total_amount,
     due_date: fields.due_date,
 });
+
+const review = props.document.latest_extraction?.agent_review;
+const suggestions = review?.suggested_changes ?? {};
+const hasSuggestions = Object.keys(suggestions).length > 0;
+
+// Only fills the form: nothing is saved until the user approves.
+function useSuggestions() {
+    Object.assign(form, suggestions);
+}
 
 function submit() {
     form.patch(route('documents.update', props.document.id));
@@ -47,11 +57,44 @@ function submit() {
                     </p>
                 </div>
 
+                <div v-if="review" class="bg-white p-6 shadow sm:rounded-lg">
+                    <h3 class="font-medium mb-1">Agent Review</h3>
+
+                    <p v-if="review.status !== 'completed'" class="text-sm text-gray-500">
+                        The agent could not reach a conclusion. Please review the fields yourself.
+                    </p>
+
+                    <template v-else>
+                        <p class="text-sm font-medium text-gray-800">{{ review.verdict.replaceAll('_', ' ') }}</p>
+                        <p class="text-sm text-gray-600 mt-1">{{ review.summary }}</p>
+
+                        <div v-if="hasSuggestions" class="mt-3">
+                            <p class="text-sm font-medium text-gray-700">Suggested changes</p>
+                            <ul class="text-sm text-gray-600 list-disc ml-5">
+                                <li v-for="(value, field) in suggestions" :key="field">{{ field }}: {{ value }}</li>
+                            </ul>
+                            <button v-if="document.status === 'needs_review'" type="button" @click="useSuggestions"
+                                class="mt-2 text-sm underline text-indigo-700">
+                                Copy into the form
+                            </button>
+                        </div>
+                    </template>
+
+                    <p v-if="review.steps?.length" class="text-xs text-gray-400 mt-3">
+                        Tool calls: {{ review.steps.map((s) => s.tool).join(' → ') }} ·
+                        {{ review.input_tokens }} in / {{ review.output_tokens }} out tokens ·
+                        {{ review.latency_ms }} ms
+                    </p>
+                </div>
+
                 <div v-if="document.status === 'needs_review'" class="bg-white p-6 shadow sm:rounded-lg">
                     <h3 class="font-medium mb-1">Review & Correct</h3>
                     <p class="text-sm text-amber-700 mb-4">
-                        Confidence was below threshold — check these fields before approving.
+                        Check these fields against the invoice before approving.
                     </p>
+                    <ul v-if="reviewReasons.length" class="text-sm text-amber-700 list-disc ml-5 mb-4">
+                        <li v-for="reason in reviewReasons" :key="reason">{{ reason }}</li>
+                    </ul>
 
                     <form @submit.prevent="submit" class="space-y-4">
                         <div>

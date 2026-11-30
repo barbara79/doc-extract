@@ -17,6 +17,39 @@ The application stores extraction results and confidence information, supports h
 5. The document is marked for review or validation according to its confidence score.
 6. After a user corrects and approves the extracted data, a background job indexes the document into text chunks with embedding vectors.
 
+## Validation Rules
+
+A document is validated automatically only if all of these pass; otherwise it goes to review:
+
+- overall and per-field confidence of at least 80
+- vendor name, invoice number and a positive numeric total are present
+- vendor name, invoice number, due date and line descriptions have a plausible format (no stray symbols, placeholders or impossible dates)
+- line items are consistent and match the total, with or without tax
+- no other invoice of the same user has the same vendor and number
+
+These checks cannot detect a value that was read wrongly but is still consistent.
+
+## Review Agent
+
+When an extraction needs review, a queued job starts an agent that investigates it. Gemini chooses which checks to run through function calling and ends with a recommendation:
+
+| Tool | What it does |
+| --- | --- |
+| `check_totals` | Recomputes line items and compares them with the total |
+| `find_duplicates` | Looks for the same vendor and invoice number |
+| `supplier_history` | Reads recent validated or approved invoices from the vendor |
+| `submit_review` | Returns a verdict, a summary and optional suggested changes |
+
+Limits enforced by the code:
+
+- Tools are read-only, take no arguments from the model, and only see the document owner's data.
+- At most 6 model calls and a 60-second budget.
+- Every tool call is logged and stored with the review.
+- The final answer is validated; the agent cannot change or approve a document. A person does that.
+- The agent does not see the PDF.
+
+Run `php artisan migrate` to create the `agent_reviews` table, then restart Horizon.
+
 ## Key Engineering Decisions
 
 - **Asynchronous processing:** Long-running AI requests are handled by queue workers rather than blocking the upload request.

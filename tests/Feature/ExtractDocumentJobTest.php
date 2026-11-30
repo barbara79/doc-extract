@@ -38,6 +38,7 @@ class ExtractDocumentJobTest extends TestCase
             'extracted_fields' => [
                 'invoice_number' => 'INV-001',
                 'vendor_name' => 'Test Vendor',
+                'total_amount' => 100,
             ],
             'confidence_score' => 90,
         ]);

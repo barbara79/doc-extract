@@ -11,6 +11,7 @@ use Inertia\Response;
 use App\Policies\DocumentPolicy;
 use App\Http\Requests\UpdateExtractionRequest;
 use App\Jobs\IndexDocumentJob;
+use App\Services\InvoiceChecks;
 use Illuminate\Support\Facades\DB;
 
 class DocumentController extends Controller
@@ -41,13 +42,16 @@ class DocumentController extends Controller
         return redirect()->route('documents.index');
     }
 
-    public function show(Document $document): Response
+    public function show(Document $document, InvoiceChecks $checks): Response
     {
         $this->authorize('view', $document);
-        $document->load('latestExtraction');
+        $document->load('latestExtraction.agentReview');
 
         return inertia('Documents/Show', [
             'document' => $document,
+            'reviewReasons' => $document->status === 'needs_review' && $document->latestExtraction
+                ? $checks->reviewReasons($document, $document->latestExtraction)
+                : [],
         ]);
     }
 
@@ -69,6 +73,7 @@ class DocumentController extends Controller
             $extraction->update([
                 'extracted_fields' => $correctedData
             ]);
+            //use the DocumentStatus enum to update the document status
             $document->update(['status' => 'approved']);
         });
 

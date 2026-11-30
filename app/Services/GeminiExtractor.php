@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Http;
 
 final class GeminiExtractor
 {
+    // This  method doesn't respect SRP - DIP - Open/Closed Principle. Adding Interface plus a new Extractor respect Liskov as well. => Strategy Pattern
     public function extractFromPdf(string $pdfBytes): ExtractionResult
     {
         $start = microtime(true);
@@ -75,6 +76,7 @@ final class GeminiExtractor
             "vendor_name": "string or null",
             "invoice_number": "string or null",
             "total_amount": "number or null",
+            "tax_amount": "number (total tax or VAT) or null",
             "due_date": "string (YYYY-MM-DD) or null",
             "line_items": [
                 { "description": "string", "quantity": number, "unit_price": number, "total_price": number }
