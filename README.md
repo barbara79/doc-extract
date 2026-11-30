@@ -97,7 +97,7 @@ The end-to-end review interface, operational resilience, and deployment readines
 
 ### Requirements
 
-- PHP ^8.3
+- PHP ^8.4
 - Composer
 - Node.js and npm (use versions compatible with your package.json)
 - Redis
