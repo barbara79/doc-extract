@@ -9,7 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Document extends Model
 {
     protected $fillable = [
-        'user_id', 'original_filename', 'file_path', 'document_type', 'status',
+        'user_id',
+        'original_filename', 
+        'file_path', 
+        'document_type', 
+        'status',
     ];
 
     public function user(): BelongsTo

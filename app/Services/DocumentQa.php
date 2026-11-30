@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
-
+// RAG processing coordinator: takes a question, finds relevant document chunks, and asks Gemini to answer the question using those chunks as context.
 final class DocumentQa
 {
     public function __construct(private DocumentSearch $search) {}
@@ -48,6 +48,7 @@ final class DocumentQa
             'sources' => $hits->map(fn ($h) => [
                 'document_id' => $h['chunk']->document_id,
                 'score' => round($h['score'], 3),
+                // excerpt: text preview of the chunk
                 'excerpt' => $h['chunk']->content,
             ])->all(),
         ];

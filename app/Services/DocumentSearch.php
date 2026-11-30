@@ -9,7 +9,7 @@ use Illuminate\Support\Collection;
 final class DocumentSearch
 {
     public function __construct(private GeminiEmbedder $embedder) {}
-
+// selecting k=5 most relevant results
     public function topK(User $user, string $question, int $k = 5): Collection
     {
         
@@ -24,7 +24,7 @@ final class DocumentSearch
             ->take($k)
             ->values();
     }    
-
+// cosine similarity: a measure of similarity which compares numerical rappresentations
     private function cosine(array $a, array $b): float
     {
         $dot = $na = $nb = 0.0;

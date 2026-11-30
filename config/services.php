@@ -41,6 +41,7 @@ return [
         'input_per_million' => (float) env('GEMINI_INPUT_PER_MILLION', 0),
         'output_per_million' => (float) env('GEMINI_OUTPUT_PER_MILLION', 0),
         'embedding_model' => env('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
+        'agent_max_steps' => (int) env('GEMINI_AGENT_MAX_STEPS', 6),
     ],
 
 ];

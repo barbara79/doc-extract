@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Extraction extends Model
 {
@@ -20,5 +21,10 @@ class Extraction extends Model
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);
+    }
+
+    public function agentReview(): HasOne
+    {
+        return $this->hasOne(AgentReview::class);
     }
 }

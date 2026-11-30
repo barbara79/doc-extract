@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Document;
 use App\Services\GeminiExtractor;
+use App\Services\InvoiceChecks;
 use GuzzleHttp\Psr7\Request;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -30,12 +31,14 @@ class ExtractDocumentJob implements ShouldQueue
     {
         return [10, 30, 60];
     }
-
-    public function handle(GeminiExtractor $geminiExtractor): void
+// better change GeminiExtractor with ExtractorInterface so Dependency Invertion Priciple is applied and Strategy Pattern used
+    public function handle(GeminiExtractor $geminiExtractor, ?InvoiceChecks $checks = null): void
     {
         // Reuse a saved extraction so a retry never pays for the LLM call twice,
         // but still run the steps below if an earlier attempt died after saving.
-        $extraction = $this->document->extractions()->latest('id')->first();
+        $extraction = $this->document
+            ->extractions()
+            ->latest('id')->first();
 
         if (! $extraction) {
             try {
@@ -61,11 +64,14 @@ class ExtractDocumentJob implements ShouldQueue
             ]);
         }
 
-        $status = $extraction->confidence_score >= 80 ? 'validated' : 'needs_review';
+        $checks ??= app(InvoiceChecks::class);
+        $status = $checks->reviewReasons($this->document, $extraction) === [] ? 'validated' : 'needs_review';
         $this->document->update(['status' => $status]);
 
         if ($status === 'validated') {
             IndexDocumentJob::dispatch($this->document);
+        } else {
+            ReviewDocumentJob::dispatch($this->document);
         }
     }
 
